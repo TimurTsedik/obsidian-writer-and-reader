@@ -114,6 +114,7 @@ Year and month come from `occurred_at` rendered in `export_timezone`.
 |---|---|---|
 | `type` | string | always `interaction` |
 | `id` | string | `interaction_<numeric id>` |
+| `client` | string | `client_<numeric id>` — whose interaction this is. **Absent in files written before this key existed**; see below. |
 | `channel` | string | `call`, `debrief`, `whatsapp`, `telegram`, `sms`, `note` |
 | `direction` | string | **messages only**: `incoming` or `outgoing` |
 | `occurred_at` | ISO-8601 with offset | |
@@ -190,17 +191,24 @@ Markdown is still complete; only the embed section is absent.
 
 ## Reading the vault: one thing to know
 
-**Interaction files do not name their client.** The link runs one way only: a client file
-lists its interactions under `## История`. If you want "which client does this interaction
-belong to", you have to build that index by parsing the client files.
+Interaction files carry a `client` key naming their owner, and client files carry a
+`## История` list pointing the other way. Either direction answers "whose interaction is
+this" — but only for files written since the `client` key was added.
 
-`sa_export.py` in this repository does exactly that, and it is the reason the reader reads
-`Clients/` first.
+**Older files do not have it.** Export is incremental: a note that has not changed is not
+rewritten, so a vault that was exported before the key existed keeps files without it
+until something makes them change. This is why `schema_version` did not go up — adding a
+key breaks nothing, and a reader that copes with it missing reads both generations.
+
+`sa_export.py` uses `client` when it is there and falls back to the `## История` index
+when it is not. If neither names an owner, the interaction is reported as an orphan.
 
 ---
 
 ## Stability
 
 `schema_version` is bumped when the layout or the front-matter keys change in a way that
-would break a reader. A reader should refuse, or at least warn, on a version it does not
+would break a reader. Adding an optional key is not such a change: `client` arrived
+without a version bump, precisely because a reader that ignores it still works and a
+reader that wants it must handle its absence anyway. A reader should refuse, or at least warn, on a version it does not
 know — this one warns and keeps going, because unknown-but-newer is usually still readable.

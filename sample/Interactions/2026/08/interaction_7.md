@@ -1,6 +1,7 @@
 ---
 type: interaction
 id: interaction_7
+client: client_42
 channel: call
 occurred_at: 2026-08-02T09:17:00+03:00
 ---

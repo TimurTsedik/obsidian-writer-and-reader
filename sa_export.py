@@ -5,7 +5,7 @@ The app claims your history stays yours. This is that claim, executable: point t
 script at an export folder and it prints what is in there, or dumps the whole thing
 as JSON for you to do something else with.
 
-Standard library only, no install step, Python 3.9+.
+Standard library only, no install step, Python 3.7+.
 
     python3 sa_export.py /path/to/vault              # summary
     python3 sa_export.py /path/to/vault --client 42  # one client's timeline
@@ -117,6 +117,7 @@ def title(body: str) -> str:
 @dataclass
 class Interaction:
     id: str
+    client: str | None   # `client_<id>`, absent in files written before the key existed
     channel: str
     occurred_at: str | None
     direction: str | None
@@ -194,6 +195,7 @@ class Vault:
             plain = "\n".join(l for l in body.split("\n") if not l.startswith("#")).strip()
             out[rel] = Interaction(
                 id=str(meta.get("id") or f.stem),
+                client=meta.get("client"),
                 channel=str(meta.get("channel") or "unknown"),
                 occurred_at=meta.get("occurred_at"),
                 direction=meta.get("direction"),
@@ -228,14 +230,26 @@ class Vault:
                 next_reminder_at=meta.get("next_reminder_at"),
                 open_reminders=reminders,
             )
-            # Interaction files never name their client — see FORMAT.md. The client's
-            # own history section is the only link, so it is what we follow.
+            # Two ways to know whose interaction this is, and the file's own `client`
+            # key is the one that survives being moved around inside a vault. The
+            # history list is the fallback for files written before that key existed.
+            owned = [i for i in by_path.values() if i.client == client.id]
+            seen = {i.path for i in owned}
             for rel in _LINK.findall(secs.get("История", "")):
                 found = by_path.get(rel)
-                if found:
-                    client.interactions.append(found)
-                else:
+                if found is None:
                     self.warnings.append(f"{client.id}: history points at missing {rel}")
+                elif found.client is not None and found.client != client.id:
+                    # The file says one owner, a different client's history claims it.
+                    # Believe the file and say so rather than silently double-count.
+                    self.warnings.append(
+                        f"{rel}: says {found.client}, but {client.id} lists it in История"
+                    )
+                elif found.path not in seen:
+                    owned.append(found)
+                    seen.add(found.path)
+            owned.sort(key=lambda i: (i.occurred_at or ""), reverse=True)
+            client.interactions = owned
             self.clients.append(client)
 
     # -- output -------------------------------------------------------------------
@@ -253,10 +267,13 @@ def print_summary(v: Vault) -> None:
     tz = v.manifest.get("export_timezone", "?")
     total = sum(len(c.interactions) for c in v.clients)
     audio = sum(1 for c in v.clients for i in c.interactions if i.attachment)
+    named = sum(1 for c in v.clients for i in c.interactions if i.client)
     print(f"vault:        {v.root}")
     print(f"schema:       {v.manifest.get('schema_version', '?')}   timezone: {tz}")
     print(f"clients:      {len(v.clients)}")
     print(f"interactions: {total}  (with audio: {audio}, orphaned: {len(v.orphans)})")
+    if total:
+        print(f"              {named} of them name their client in the file itself")
     print()
     for c in v.clients:
         num = c.phones[0] if c.phones else "—"

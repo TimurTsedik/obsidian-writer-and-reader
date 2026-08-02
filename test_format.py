@@ -8,6 +8,8 @@ scalar always, precisely because client names contain `#`, colons, and words YAM
 otherwise read as booleans or dates — so the reader has to unquote all of them back.
 """
 
+from __future__ import annotations
+
 import pathlib
 import sys
 
@@ -73,6 +75,72 @@ if sample.is_dir():
     check("note text", note.text, "Предложил скидку.")
 else:
     FAILURES.append("sample/ folder is missing")
+
+# --- the `client` key ------------------------------------------------------------
+
+import tempfile  # noqa: E402
+
+
+def build_vault(root: pathlib.Path, client_md: str, interactions: dict[str, str]) -> None:
+    (root / "Clients").mkdir(parents=True)
+    (root / "Interactions/2026/08").mkdir(parents=True)
+    (root / "manifest.json").write_text(
+        '{"schema_version": 1, "source_database_id": "t", "export_timezone": "UTC"}',
+        encoding="utf-8",
+    )
+    (root / "Clients/client_1.md").write_text(client_md, encoding="utf-8")
+    for name, text in interactions.items():
+        (root / "Interactions/2026/08" / name).write_text(text, encoding="utf-8")
+
+
+CLIENT_EMPTY_HISTORY = (
+    "---\ntype: client\nid: client_1\nname: \"A\"\nphones: []\n---\n\n# A\n\n## История\n\n"
+)
+
+
+def interaction(num: int, client: str | None) -> str:
+    owner = f"client: {client}\n" if client else ""
+    return (
+        f"---\ntype: interaction\nid: interaction_{num}\n{owner}channel: note\n"
+        f"occurred_at: 2026-08-0{num}T10:00:00+00:00\n---\n\n# Заметка\n\nтекст\n"
+    )
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    # the key alone is enough: history is empty, yet the file finds its client
+    root = pathlib.Path(tmp) / "by-key"
+    build_vault(root, CLIENT_EMPTY_HISTORY, {"interaction_1.md": interaction(1, "client_1")})
+    v = Vault(root).load()
+    check("client key attributes without history", len(v.clients[0].interactions), 1)
+    check("nothing orphaned when key present", len(v.orphans), 0)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # no key: the history list is still followed, so old vaults keep working
+    root = pathlib.Path(tmp) / "by-history"
+    client = CLIENT_EMPTY_HISTORY + "- [1 августа — заметка](../Interactions/2026/08/interaction_1.md)\n"
+    build_vault(root, client, {"interaction_1.md": interaction(1, None)})
+    v = Vault(root).load()
+    check("history still attributes a keyless file", len(v.clients[0].interactions), 1)
+    check("keyless file is not orphaned", len(v.orphans), 0)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # both name it: counted once, not twice
+    root = pathlib.Path(tmp) / "both"
+    client = CLIENT_EMPTY_HISTORY + "- [1 августа — заметка](../Interactions/2026/08/interaction_1.md)\n"
+    build_vault(root, client, {"interaction_1.md": interaction(1, "client_1")})
+    v = Vault(root).load()
+    check("key and history agree: counted once", len(v.clients[0].interactions), 1)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # they disagree: the file wins and the reader says so instead of double-counting
+    root = pathlib.Path(tmp) / "conflict"
+    client = CLIENT_EMPTY_HISTORY + "- [1 августа — заметка](../Interactions/2026/08/interaction_1.md)\n"
+    build_vault(root, client, {"interaction_1.md": interaction(1, "client_9")})
+    v = Vault(root).load()
+    check("conflicting owner is not claimed", len(v.clients[0].interactions), 0)
+    check("conflict is reported", any("says client_9" in w for w in v.warnings), True)
+    check("conflicting file shows as orphan", len(v.orphans), 1)
+
 
 if FAILURES:
     print("FAILED")

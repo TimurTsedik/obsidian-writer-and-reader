@@ -40,7 +40,8 @@ interactions: 3  (with audio: 1, orphaned: 0)
   client_42      Иван Петров                +7 999 000-00-00     3 interactions
 ```
 
-Requires Python 3.9 or newer. Nothing else — no pip, no virtualenv, no YAML library.
+Requires Python 3.7 or newer — verified on 3.7. Nothing else: no pip, no virtualenv,
+no YAML library.
 
 ## What the format looks like
 

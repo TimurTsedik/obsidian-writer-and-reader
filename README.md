@@ -1,4 +1,6 @@
-# Sales Assistant export format
+# Obsidian writer and reader
+
+> The Markdown export format of Sales Assistant, and a reader for it.
 
 [Sales Assistant](https://sales-assistant.app) is an Android app that keeps a
 salesperson's client history — calls, transcripts, notes, messages — on the phone and
@@ -8,8 +10,12 @@ An app with no server has to answer an awkward question: what happens to your hi
 when the app is gone? Its answer is an export to plain Markdown, into a folder you pick.
 This repository is that answer, written down and made executable:
 
-- **[FORMAT.md](FORMAT.md)** — exactly what the app writes, field by field.
-- **[sa_export.py](sa_export.py)** — a reader for it. Standard library only, no install.
+**The writer** lives inside the app — it is the thing that turns your history into a
+folder of Markdown. Its source is not here; the app is closed source. What is here is
+everything you need to read what it wrote, and to check that it wrote what it claims:
+
+- **[FORMAT.md](FORMAT.md)** — the contract the writer follows, field by field.
+- **[sa_export.py](sa_export.py)** — **the reader**. Standard library only, no install.
 - **[sample/](sample/)** — a small export folder to try it on.
 
 The point is not the code, which is small. The point is that *"your data stays yours"*

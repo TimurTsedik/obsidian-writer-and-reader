@@ -1,7 +1,8 @@
 # Sales Assistant export format
 
 This document describes exactly what the [Sales Assistant](https://sales-assistant.app)
-Android app writes when you tap *Export to Obsidian*. The point of writing it down is
+Android app writes when you tap *Export to Obsidian* — it is the specification the writer
+inside the app follows, and the one this repository's reader implements. The point of writing it down is
 simple: your history should stay readable without the app that produced it, and without
 taking anyone's word for it.
 
